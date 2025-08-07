@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Minimalist Online IDE</title>
+    
+    <!-- CodeMirror CSS -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/codemirror.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/theme/material-darker.min.css">
+    
+    <!-- CodeMirror Addons CSS -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/addon/hint/show-hint.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/addon/dialog/dialog.css">
+
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@300;400;500&family=Source+Sans+Pro:wght@300;400;600&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <style>
+        /* Custom Styles */
+        body {
+            font-family: 'Source Sans Pro', sans-serif;
+            background-color: #000000;
+            color: #FFFFFF;
+        }
+        .title-font {
+            font-family: 'Roboto Mono', monospace;
+        }
+        .CodeMirror {
+            height: calc(100vh - 250px); /* Adjusted height */
+            font-family: 'Roboto Mono', monospace;
+            font-size: 16px;
+            line-height: 1.5;
+            background-color: #121212;
+            border-radius: 0.5rem;
+            border: 1px solid #333;
+        }
+        .cm-s-material-darker.CodeMirror {
+            background-color: #121212;
+        }
+        .language-selector {
+            -webkit-appearance: none;
+            -moz-appearance: none;
+            appearance: none;
+            background-image: url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%23FFFFFF%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.4-5.4-12.8z%22%2F%3E%3C%2Fsvg%3E');
+            background-repeat: no-repeat;
+            background-position: right 1rem center;
+            background-size: .65em auto;
+            padding-right: 2.5rem;
+        }
+        #output-wrapper {
+            background-color: #121212;
+            border: 1px solid #333;
+            border-radius: 0.5rem;
+            min-height: 12rem; /* 192px */
+            overflow: hidden;
+        }
+        #output-header {
+             padding: 0.75rem 1rem;
+             border-bottom: 1px solid #333;
+        }
+        #output, #output-iframe {
+            padding: 1rem;
+            height: calc(100% - 45px);
+            font-family: 'Roboto Mono', monospace;
+            font-size: 14px;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+        #output-iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+            background-color: white;
+        }
+    </style>
+</head>
+<body class="bg-black">
+
+    <div class="container mx-auto px-4 py-8">
+        <header class="text-center mb-8">
+            <h1 class="text-4xl md:text-5xl font-bold title-font tracking-wider">Minimalist Online IDE</h1>
+            <p class="text-lg md:text-xl text-gray-400 mt-2">A Minimalist Tool</p>
+        </header>
+
+        <main>
+            <div class="mb-4 flex justify-between items-center">
+                <div class="relative">
+                    <select id="language-selector" class="language-selector bg-gray-900 border border-gray-700 text-white text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5">
+                        <option value="javascript">JavaScript</option>
+                        <option value="htmlmixed">HTML</option>
+                        <option value="css">CSS</option>
+                        <option value="python">Python</option>
+                        <option value="text/x-java">Java</option>
+                        <option value="text/x-csrc">C</option>
+                        <option value="text/x-c++src">C++</option>
+                    </select>
+                </div>
+                <button id="run-button" class="bg-white text-black font-bold py-2 px-6 rounded-lg hover:bg-gray-300 transition-colors duration-300">Run</button>
+            </div>
+
+            <textarea id="code-editor"></textarea>
+            
+            <div id="output-container" class="mt-6">
+                <div id="output-wrapper">
+                    <div id="output-header">
+                        <h3 class="text-lg font-semibold">Output</h3>
+                    </div>
+                    <div id="output-content" class="h-48 overflow-auto">
+                         <pre id="output"></pre>
+                         <!-- Iframe will be injected here for HTML -->
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- CodeMirror JS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/codemirror.min.js"></script>
+    
+    <!-- CodeMirror Language Modes -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/mode/clike/clike.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/mode/python/python.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/mode/javascript/javascript.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/mode/xml/xml.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/mode/htmlmixed/htmlmixed.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/mode/css/css.min.js"></script>
+
+    <!-- CodeMirror Addons -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/addon/edit/closebrackets.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/addon/edit/matchbrackets.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/addon/hint/show-hint.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/addon/hint/anyword-hint.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/addon/dialog/dialog.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/addon/search/searchcursor.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/addon/search/search.js"></script>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', (event) => {
+            // Initialize CodeMirror Editor
+            const editor = CodeMirror.fromTextArea(document.getElementById('code-editor'), {
+                lineNumbers: true,
+                mode: 'javascript', // Default language
+                theme: 'material-darker',
+                autoCloseBrackets: true,
+                matchBrackets: true,
+                extraKeys: {"Ctrl-Space": "autocomplete", "Cmd-F": "find", "Ctrl-F": "find"},
+                gutters: ["CodeMirror-linenumbers"]
+            });
+
+            const languageSelector = document.getElementById('language-selector');
+            const runButton = document.getElementById('run-button');
+            const outputContent = document.getElementById('output-content');
+            const outputPre = document.getElementById('output');
+
+            function setPlaceholderCode(language) {
+                const placeholders = {
+                    'javascript': 'console.log("Hello, JavaScript!");\n\n// Try writing some code!\nconst arr = [1, 2, 3];\narr.forEach(n => console.log(n));',
+                    'htmlmixed': '<!DOCTYPE html>\n<html>\n<head>\n    <title>My Page</title>\n    <style>\n        body { font-family: sans-serif; background-color: #f0f0f0; padding: 2rem; }\n        h1 { color: #333; }\n    </style>\n</head>\n<body>\n    <h1>This is a Heading</h1>\n    <p>This is a paragraph rendered in the output below.</p>\n</body>\n</html>',
+                    'css': '/* CSS code is applied to the HTML preview. */\n\nbody {\n    background-color: #1a1a1a;\n    color: #f0f0f0;\n    font-family: "Courier New", Courier, monospace;\n}',
+                    'python': '# Python execution requires a server-side backend.\n\ndef greet(name):\n    print(f"Hello, {name}!")\n\ngreet("Pythonista")',
+                    'text/x-java': '// Java execution requires a server-side backend.\n\npublic class HelloWorld {\n    public static void main(String[] args) {\n        System.out.println("Hello, Java!");\n    }\n}',
+                    'text/x-csrc': '// C execution requires a server-side backend.\n\n#include <stdio.h>\n\nint main() {\n    printf("Hello, C!");\n    return 0;\n}',
+                    'text/x-c++src': '// C++ execution requires a server-side backend.\n\n#include <iostream>\n\nint main() {\n    std::cout << "Hello, C++!";\n    return 0;\n}'
+                };
+                editor.setValue(placeholders[language] || '');
+            }
+
+            languageSelector.addEventListener('change', (e) => {
+                const language = e.target.value;
+                editor.setOption('mode', language);
+                setPlaceholderCode(language);
+            });
+            
+            // Set initial placeholder
+            setPlaceholderCode(languageSelector.value);
+
+            function clearOutput() {
+                outputContent.innerHTML = '<pre id="output"></pre>';
+            }
+
+            runButton.addEventListener('click', () => {
+                const code = editor.getValue();
+                const language = languageSelector.value;
+                
+                // Clear previous output
+                outputContent.innerHTML = ''; 
+
+                if (language === 'javascript') {
+                    const pre = document.createElement('pre');
+                    pre.id = 'output';
+                    outputContent.appendChild(pre);
+
+                    let logOutput = [];
+                    const customConsole = {
+                        log: (...args) => logOutput.push(args.map(arg => JSON.stringify(arg, null, 2)).join(' ')),
+                        error: (...args) => logOutput.push(`ERROR: ${args.map(arg => JSON.stringify(arg, null, 2)).join(' ')}`),
+                        warn: (...args) => logOutput.push(`WARN: ${args.map(arg => JSON.stringify(arg, null, 2)).join(' ')}`),
+                    };
+
+                    try {
+                        // Use a Function constructor for safer evaluation than direct eval
+                        const runner = new Function('console', code);
+                        runner(customConsole);
+                        pre.textContent = logOutput.join('\n') || 'Execution finished. No output logged to console.';
+                    } catch (e) {
+                        pre.textContent = `Error: ${e.message}`;
+                    }
+
+                } else if (language === 'htmlmixed') {
+                    const iframe = document.createElement('iframe');
+                    iframe.id = 'output-iframe';
+                    outputContent.appendChild(iframe);
+                    const iframeDoc = iframe.contentWindow.document;
+                    iframeDoc.open();
+                    iframeDoc.write(code);
+                    iframeDoc.close();
+
+                } else {
+                    const pre = document.createElement('pre');
+                    pre.id = 'output';
+                    outputContent.appendChild(pre);
+                    pre.textContent = `Running ${language} code requires a backend execution environment. This feature is not implemented in this demo.\n\nYour code:\n\n${code}`;
+                }
+            });
+        });
+    </script>
+
+</body>
+</html>
